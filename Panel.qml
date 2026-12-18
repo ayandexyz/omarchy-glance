@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui as Ui
 import "GlanceLogic.js" as GlanceLogic
 
@@ -18,8 +19,8 @@ Ui.Panel {
   ipcTarget: "io.github.ayandexyz.glance"
   manageIpc: false
 
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
-  readonly property color urgent: bar ? bar.urgent : Color.urgent
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
+  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
   readonly property color dim: Qt.darker(foreground, 1.55)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
@@ -49,7 +50,7 @@ Ui.Panel {
   }
 
   function severityColor(severity) {
-    if (severity === "good") return Color.accent
+    if (severity === "good") return Commons.Color.accent
     if (severity === "bad") return urgent
     return foreground
   }
