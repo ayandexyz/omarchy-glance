@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.ayandexyz.glance",
   "name": "Glance Face Unlock",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "author": "Ayan De",
   "license": "MIT",
   "description": "Face unlock with liveness detection: armed state, enrolled identities, the last scan's verdict, and a test scan, in a native Omarchy bar panel.",

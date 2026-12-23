@@ -3,6 +3,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Io
 import qs.Commons
+// Qt 6.12 has a QtQuick Color type of its own that shadows the shell's, so
+// theme colors are always read as Commons.Color.
+import qs.Commons as Commons
 import qs.Ui as Ui
 import "GlanceLogic.js" as GlanceLogic
 
@@ -18,10 +21,14 @@ Ui.Panel {
   ipcTarget: "io.github.ayandexyz.glance"
   manageIpc: false
 
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
-  readonly property color urgent: bar ? bar.urgent : Color.urgent
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
+  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
   readonly property color dim: Qt.darker(foreground, 1.55)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
+
+  // Ui.Panel, unlike Ui.BarWidget, does not lift the bar's geometry.
+  readonly property bool vertical: bar ? bar.vertical : false
+  readonly property int barSize: bar ? bar.barSize : Style.bar.sizeHorizontal
 
   readonly property var status: backend.status
   readonly property string stateLabel: GlanceLogic.stateLabel(status)
@@ -37,8 +44,9 @@ Ui.Panel {
   property double nowMs: Date.now()
   property string passphrase: ""
 
-  implicitWidth: iconButton.implicitWidth
-  implicitHeight: iconButton.implicitHeight
+  // Span the bar across its thickness; the icon button sizes the other axis.
+  implicitWidth: root.vertical ? root.barSize : iconButton.implicitWidth
+  implicitHeight: root.vertical ? iconButton.implicitHeight : root.barSize
 
   function refreshNow() { backend.refresh() }
   function testScan() { if (root.canScan) backend.testScan() }
@@ -49,7 +57,7 @@ Ui.Panel {
   }
 
   function severityColor(severity) {
-    if (severity === "good") return Color.accent
+    if (severity === "good") return Commons.Color.accent
     if (severity === "bad") return urgent
     return foreground
   }
