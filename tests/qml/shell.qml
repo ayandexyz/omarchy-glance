@@ -2,6 +2,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
+import qs.Ui as Ui
 
 // Headless harness: instantiates the real StatusBackend and Panel in
 // Quickshell against a fake glancectl, so the process bridge and the QML
@@ -24,6 +26,7 @@ ShellRoot {
 
   property var failures: []
   property var widget: null
+  property var barWidget: null
   property var online: null
   property var offline: null
   property var garbage: null
@@ -79,6 +82,47 @@ ShellRoot {
 
   Item { id: host }
 
+  // The facade the shell really hands a third-party widget, not a lookalike.
+  Ui.PluginBarApi {
+    id: fakeBar
+    pluginId: "io.github.ayandexyz.glance"
+    moduleName: "io.github.ayandexyz.glance"
+    foreground: "#112233"
+    urgent: "#445566"
+    barSize: 37
+  }
+
+  // Regression, 2026-12-23: Qt 6.12 ships a QtQuick Color type that shadows
+  // the shell's singleton, so a bare `Color.accent` is undefined. The
+  // fallbacks only show without a bar, and the accent only on a good scan,
+  // which is why nothing else here noticed.
+  function checkColors() {
+    assertTrue(Qt.colorEqual(widget.foreground, Commons.Color.foreground), "colors: foreground falls back to the theme, got: " + widget.foreground)
+    assertTrue(Qt.colorEqual(widget.urgent, Commons.Color.urgent), "colors: urgent falls back to the theme, got: " + widget.urgent)
+    var good = widget.severityColor("good")
+    assertTrue(good !== undefined && Qt.colorEqual(good, Commons.Color.accent), "colors: a good scan is the theme accent, got: " + good)
+    assertTrue(Qt.colorEqual(barWidget.foreground, fakeBar.foreground), "colors: the bar's foreground wins when there is one")
+    assertTrue(Qt.colorEqual(barWidget.urgent, fakeBar.urgent), "colors: the bar's urgent wins when there is one")
+  }
+
+  // On a left or right bar the widget spans the bar's width and takes one icon
+  // slot of its length; on a top or bottom bar, the other way round. The bar
+  // can be moved while the widget is alive, so go there and back.
+  function checkOrientation() {
+    var edges = ["top", "left", "right", "bottom"]
+    for (var i = 0; i < edges.length; i++) {
+      var upright = edges[i] === "left" || edges[i] === "right"
+      fakeBar.position = edges[i]
+      fakeBar.vertical = upright
+      assertEqual(barWidget.vertical, upright, edges[i] + " bar: orientation followed")
+      assertEqual(barWidget.barSize, fakeBar.barSize, edges[i] + " bar: thickness followed")
+      var across = upright ? barWidget.implicitWidth : barWidget.implicitHeight
+      var along = upright ? barWidget.implicitHeight : barWidget.implicitWidth
+      assertEqual(across, fakeBar.barSize, edges[i] + " bar: spans the bar")
+      assertTrue(along > 0 && along < fakeBar.barSize * 2, edges[i] + " bar: one icon long, got: " + along)
+    }
+  }
+
   // Renames a byte-identical copy over the fake glancectl: same name, same
   // mode, same content, different inode. Nothing the backend can see through
   // a pathname changes; only the object behind it does.
@@ -101,6 +145,7 @@ ShellRoot {
 
   Component.onCompleted: {
     widget = loadComponent(panelUrl, { settings: { refreshIntervalSec: 600, glancectlPath: fakeOnline } }, "Panel")
+    barWidget = loadComponent(panelUrl, { bar: fakeBar, settings: { refreshIntervalSec: 600, glancectlPath: fakeOnline } }, "Panel on a bar")
     online = backendWith(fakeOnline, "online backend")
     offline = backendWith(fakeOffline, "offline backend")
     garbage = backendWith(fakeGarbage, "garbage backend")
@@ -134,6 +179,11 @@ ShellRoot {
         assertTrue(root.widget !== null, "panel instantiated")
         if (root.widget) {
           assertTrue(root.widget.implicitWidth > 0 && root.widget.implicitHeight > 0, "panel has a bar footprint")
+        }
+        assertTrue(root.barWidget !== null, "panel instantiated on a bar")
+        if (root.widget && root.barWidget) {
+          checkColors()
+          checkOrientation()
         }
 
         assertEqual(root.online.reachable, true, "online: reachable")
